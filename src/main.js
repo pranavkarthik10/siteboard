@@ -73,17 +73,19 @@ document.querySelector('#app').innerHTML = `
           <span data-icon="plus"></span>
         </button>
         <div id="tagDropdown" class="tag-dropdown" aria-hidden="true">
-          <div class="tag-dropdown-head">
-            <span>Tags</span>
-            <small>Optional</small>
+          <button id="tagMenuButton" class="tag-menu-button" type="button" aria-expanded="false">
+            <span id="tagMenuLabel">Choose tags</span>
+            <span data-icon="plus"></span>
+          </button>
+          <div id="tagMenu" class="tag-menu" hidden>
+            <div id="addTagList" class="add-tag-list"></div>
+            <label class="custom-tag">
+              <input id="customTagInput" placeholder="Custom tag..." autocomplete="off" />
+              <button id="customTagAdd" type="button" aria-label="Add custom tag">
+                <span data-icon="plus"></span>
+              </button>
+            </label>
           </div>
-          <div id="addTagList" class="add-tag-list"></div>
-          <label class="custom-tag">
-            <input id="customTagInput" placeholder="Add tag..." autocomplete="off" />
-            <button id="customTagAdd" type="button" aria-label="Add custom tag">
-              <span data-icon="plus"></span>
-            </button>
-          </label>
         </div>
       </form>
 
@@ -211,6 +213,9 @@ const searchInput = document.querySelector('#searchInput')
 const status = document.querySelector('#status')
 const emptyState = document.querySelector('#emptyState')
 const tagDropdown = document.querySelector('#tagDropdown')
+const tagMenuButton = document.querySelector('#tagMenuButton')
+const tagMenu = document.querySelector('#tagMenu')
+const tagMenuLabel = document.querySelector('#tagMenuLabel')
 const addTagList = document.querySelector('#addTagList')
 const customTagInput = document.querySelector('#customTagInput')
 const deleteZone = document.querySelector('#deleteZone')
@@ -233,6 +238,11 @@ function bindEvents() {
   addForm.addEventListener('submit', addSite)
   urlInput.addEventListener('input', updateTagDropdown)
   urlInput.addEventListener('focus', updateTagDropdown)
+  tagMenuButton.addEventListener('click', () => {
+    const expanded = tagMenuButton.getAttribute('aria-expanded') === 'true'
+    tagMenuButton.setAttribute('aria-expanded', String(!expanded))
+    tagMenu.hidden = expanded
+  })
   customTagInput.addEventListener('keydown', (event) => {
     if (event.key === 'Enter') {
       event.preventDefault()
@@ -482,6 +492,8 @@ async function addSite(event) {
   urlInput.value = ''
   selectedAddTags.clear()
   tagDropdown.setAttribute('aria-hidden', 'true')
+  tagMenuButton.setAttribute('aria-expanded', 'false')
+  tagMenu.hidden = true
   applyFilters()
   render()
   addForm.classList.remove('is-loading')
@@ -491,11 +503,18 @@ async function addSite(event) {
 function updateTagDropdown() {
   const hasUrl = Boolean(urlInput.value.trim())
   tagDropdown.setAttribute('aria-hidden', String(!hasUrl))
+  if (!hasUrl) {
+    tagMenuButton.setAttribute('aria-expanded', 'false')
+    tagMenu.hidden = true
+  }
   if (hasUrl) renderAddTags()
 }
 
 function renderAddTags() {
   const tags = allTags()
+  tagMenuLabel.textContent = selectedAddTags.size
+    ? [...selectedAddTags].join(', ')
+    : 'Choose tags'
   addTagList.innerHTML = tags
     .map(
       (tag) =>
