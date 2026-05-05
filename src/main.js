@@ -61,6 +61,7 @@ let dragState = null
 let panState = null
 let saveTimer = null
 let editingId = null
+let selectedAddTags = new Set()
 
 document.querySelector('#app').innerHTML = `
   <main class="shell">
@@ -71,6 +72,19 @@ document.querySelector('#app').innerHTML = `
         <button type="submit" aria-label="Add site">
           <span data-icon="plus"></span>
         </button>
+        <div id="tagDropdown" class="tag-dropdown" aria-hidden="true">
+          <div class="tag-dropdown-head">
+            <span>Tags</span>
+            <small>Optional</small>
+          </div>
+          <div id="addTagList" class="add-tag-list"></div>
+          <label class="custom-tag">
+            <input id="customTagInput" placeholder="Add tag..." autocomplete="off" />
+            <button id="customTagAdd" type="button" aria-label="Add custom tag">
+              <span data-icon="plus"></span>
+            </button>
+          </label>
+        </div>
       </form>
 
       <label class="search">
@@ -154,7 +168,10 @@ document.querySelector('#app').innerHTML = `
           Notes
           <input name="description" placeholder="Optional note" />
         </label>
-        <button class="save-button" type="submit">Save changes</button>
+        <div class="modal-actions">
+          <button id="editDelete" class="danger-button" type="button">Delete</button>
+          <button class="save-button" type="submit">Save changes</button>
+        </div>
       </form>
     </section>
 
@@ -193,6 +210,9 @@ const urlInput = document.querySelector('#urlInput')
 const searchInput = document.querySelector('#searchInput')
 const status = document.querySelector('#status')
 const emptyState = document.querySelector('#emptyState')
+const tagDropdown = document.querySelector('#tagDropdown')
+const addTagList = document.querySelector('#addTagList')
+const customTagInput = document.querySelector('#customTagInput')
 const deleteZone = document.querySelector('#deleteZone')
 const editModal = document.querySelector('#editModal')
 const editForm = document.querySelector('#editForm')
@@ -211,6 +231,15 @@ function init() {
 
 function bindEvents() {
   addForm.addEventListener('submit', addSite)
+  urlInput.addEventListener('input', updateTagDropdown)
+  urlInput.addEventListener('focus', updateTagDropdown)
+  customTagInput.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') {
+      event.preventDefault()
+      addCustomTag()
+    }
+  })
+  document.querySelector('#customTagAdd').addEventListener('click', addCustomTag)
 
   searchInput.addEventListener('input', (event) => {
     query = event.target.value.trim().toLowerCase()
@@ -232,6 +261,7 @@ function bindEvents() {
     render()
   })
   document.querySelector('#editClose').addEventListener('click', closeEditModal)
+  document.querySelector('#editDelete').addEventListener('click', deleteEditingSite)
   editModal.addEventListener('click', (event) => {
     if (event.target === editModal) closeEditModal()
   })
@@ -264,6 +294,7 @@ function render() {
   document.querySelectorAll('[data-view]').forEach((button) => {
     button.classList.toggle('active', button.dataset.view === viewMode)
   })
+  renderAddTags()
   canvas.hidden = viewMode !== 'canvas'
   compactView.hidden = viewMode !== 'compact'
   collectionView.hidden = viewMode !== 'collection'
@@ -434,12 +465,13 @@ async function addSite(event) {
   addForm.classList.add('is-loading')
 
   const metadata = await fetchMetadata(url)
+  const tags = selectedAddTags.size ? [...selectedAddTags] : metadata.tags
   const created = {
     id: crypto.randomUUID(),
     title: metadata.title || domainFor(url),
     url,
     description: metadata.description || '',
-    tags: metadata.tags,
+    tags,
     imageIndex: 0,
     x: Math.round((-transform.x + window.innerWidth / 2) / transform.scale - 170),
     y: Math.round((-transform.y + window.innerHeight / 2) / transform.scale - 110),
@@ -448,10 +480,47 @@ async function addSite(event) {
   sites.push(created)
   saveSites()
   urlInput.value = ''
+  selectedAddTags.clear()
+  tagDropdown.setAttribute('aria-hidden', 'true')
   applyFilters()
   render()
   addForm.classList.remove('is-loading')
   setStatus('Added')
+}
+
+function updateTagDropdown() {
+  const hasUrl = Boolean(urlInput.value.trim())
+  tagDropdown.setAttribute('aria-hidden', String(!hasUrl))
+  if (hasUrl) renderAddTags()
+}
+
+function renderAddTags() {
+  const tags = allTags()
+  addTagList.innerHTML = tags
+    .map(
+      (tag) =>
+        `<button class="${selectedAddTags.has(tag) ? 'active' : ''}" type="button" data-add-tag="${escapeHtml(
+          tag,
+        )}">${escapeHtml(tag)}</button>`,
+    )
+    .join('')
+
+  addTagList.querySelectorAll('[data-add-tag]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const tag = button.dataset.addTag
+      if (selectedAddTags.has(tag)) selectedAddTags.delete(tag)
+      else selectedAddTags.add(tag)
+      renderAddTags()
+    })
+  })
+}
+
+function addCustomTag() {
+  const tag = customTagInput.value.trim().toLowerCase()
+  if (!tag) return
+  selectedAddTags.add(tag)
+  customTagInput.value = ''
+  renderAddTags()
 }
 
 async function fetchMetadata(url) {
@@ -594,6 +663,15 @@ function saveEdit(event) {
   setStatus('Saved')
 }
 
+function deleteEditingSite() {
+  const item = sites.find((siteItem) => siteItem.id === editingId)
+  if (!item) return
+  const confirmed = window.confirm(`Delete ${item.title}?`)
+  if (!confirmed) return
+  deleteSite(item.id)
+  closeEditModal()
+}
+
 function deleteSite(id) {
   const item = sites.find((siteItem) => siteItem.id === id)
   sites = sites.filter((siteItem) => siteItem.id !== id)
@@ -662,6 +740,10 @@ function queueSave() {
 
 function saveSites() {
   localStorage.setItem(storageKey, JSON.stringify(sites))
+}
+
+function allTags() {
+  return [...new Set(sites.flatMap((item) => item.tags || []))].sort((a, b) => a.localeCompare(b))
 }
 
 function site(id, url, x, y, tags = []) {

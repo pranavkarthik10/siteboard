@@ -152,7 +152,16 @@ svg {
 }
 
 .add-form {
+  position: relative;
   flex: 1.05;
+  transition:
+    border-radius 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.add-form:has(.tag-dropdown[aria-hidden='false']) {
+  border-bottom-right-radius: 18px;
+  border-bottom-left-radius: 18px;
 }
 
 .search {
@@ -190,6 +199,103 @@ svg {
 
 .add-form.is-loading button {
   opacity: 0.45;
+}
+
+.tag-dropdown {
+  position: absolute;
+  z-index: 35;
+  top: calc(100% - 1px);
+  left: -1px;
+  right: -1px;
+  overflow: hidden;
+  max-height: 0;
+  border: 1px solid var(--line);
+  border-top: 0;
+  border-radius: 0 0 18px 18px;
+  background: var(--panel);
+  padding: 0 10px;
+  box-shadow: 0 18px 50px rgba(24, 28, 36, 0);
+  backdrop-filter: blur(22px);
+  opacity: 0;
+  transform: translateY(-6px);
+  pointer-events: none;
+  transition:
+    max-height 220ms cubic-bezier(0.19, 1, 0.22, 1),
+    opacity 150ms ease,
+    padding 220ms cubic-bezier(0.19, 1, 0.22, 1),
+    transform 220ms cubic-bezier(0.19, 1, 0.22, 1),
+    box-shadow 180ms ease;
+}
+
+.tag-dropdown[aria-hidden='false'] {
+  max-height: 220px;
+  padding: 10px;
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+  box-shadow: 0 18px 50px rgba(24, 28, 36, 0.14);
+}
+
+.tag-dropdown-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+  padding: 0 2px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.add-tag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.add-tag-list button {
+  min-height: 28px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(20, 21, 23, 0.06);
+  color: var(--ink);
+  padding: 0 10px;
+  font-size: 12px;
+}
+
+.add-tag-list button.active {
+  background: var(--ink);
+  color: white;
+}
+
+.custom-tag {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: white;
+  padding: 0 4px 0 11px;
+}
+
+.custom-tag input {
+  min-width: 0;
+  width: 100%;
+  border: 0;
+  outline: 0;
+}
+
+.custom-tag button {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ink);
+  color: white;
 }
 
 .zoom {
@@ -544,12 +650,28 @@ svg {
   box-shadow: 0 0 0 3px rgba(74, 122, 255, 0.16);
 }
 
-.save-button {
+.modal-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.save-button,
+.danger-button {
+  flex: 1;
   min-height: 42px;
   border: 0;
   border-radius: 999px;
+}
+
+.save-button {
   background: var(--ink);
   color: white;
+}
+
+.danger-button {
+  background: rgba(220, 38, 38, 0.08);
+  color: #b42318;
 }
 
 .status {
