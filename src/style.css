@@ -390,37 +390,68 @@ svg {
 .delete-zone {
   position: fixed;
   z-index: 25;
-  left: 50%;
-  bottom: 20px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 0 18px;
-  border: 1px solid rgba(220, 38, 38, 0.18);
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.9);
+  left: 18px;
+  right: 18px;
+  bottom: 18px;
+  display: grid;
+  place-items: center;
+  height: clamp(120px, 20vh, 210px);
+  border: 1px dashed rgba(220, 38, 38, 0.38);
+  border-radius: 28px;
+  background:
+    radial-gradient(circle at 50% 0%, rgba(220, 38, 38, 0.16), transparent 56%),
+    rgba(255, 255, 255, 0.82);
   color: #b42318;
-  box-shadow: 0 10px 36px rgba(24, 28, 36, 0.12);
+  box-shadow: 0 18px 60px rgba(24, 28, 36, 0.14);
   backdrop-filter: blur(20px);
-  transform: translateX(-50%) translateY(16px);
+  transform: translateY(36px) scale(0.98);
   opacity: 0;
   pointer-events: none;
   transition:
-    opacity 160ms ease,
-    transform 160ms ease,
-    background 160ms ease,
-    color 160ms ease;
+    border-color 160ms ease,
+    color 160ms ease,
+    opacity 180ms ease,
+    transform 180ms ease,
+    background 180ms ease;
+}
+
+.delete-zone div {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+}
+
+.delete-zone svg {
+  width: 24px;
+  height: 24px;
+}
+
+.delete-zone strong {
+  font-size: 17px;
+  line-height: 1.1;
+}
+
+.delete-zone small {
+  color: rgba(180, 35, 24, 0.72);
+  font-size: 12px;
 }
 
 .delete-zone[aria-hidden='false'] {
   opacity: 1;
-  transform: translateX(-50%) translateY(0);
+  transform: translateY(0) scale(1);
 }
 
 .delete-zone.is-hot {
-  background: #dc2626;
+  border-color: rgba(220, 38, 38, 0.86);
+  background:
+    radial-gradient(circle at 50% 0%, rgba(255, 255, 255, 0.22), transparent 58%),
+    #dc2626;
   color: white;
+  transform: translateY(-4px) scale(1.01);
+}
+
+.delete-zone.is-hot small {
+  color: rgba(255, 255, 255, 0.74);
 }
 
 .modal {

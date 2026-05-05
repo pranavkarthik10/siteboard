@@ -122,8 +122,11 @@ document.querySelector('#app').innerHTML = `
     <section id="focusView" class="focus-view" aria-label="Fullscreen website view" hidden></section>
 
     <div id="deleteZone" class="delete-zone" aria-hidden="true" hidden>
-      <span data-icon="trash"></span>
-      <span>Drop to delete</span>
+      <div>
+        <span data-icon="trash"></span>
+        <strong>Drop to delete</strong>
+        <small>Release the card anywhere in this zone</small>
+      </div>
     </div>
 
     <section id="editModal" class="modal" aria-hidden="true" aria-label="Edit site" hidden>
