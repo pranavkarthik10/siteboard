@@ -1,4 +1,18 @@
-import { ExternalLink, Link, LocateFixed, Minus, Pencil, Plus, Search, Trash2, X } from 'lucide'
+import {
+  Columns2,
+  ExternalLink,
+  Grid2X2,
+  LayoutList,
+  Link,
+  LocateFixed,
+  Maximize2,
+  Minus,
+  Pencil,
+  Plus,
+  Search,
+  Trash2,
+  X,
+} from 'lucide'
 import './style.css'
 
 const storageKey = 'siteboard.sites.v2'
@@ -35,6 +49,8 @@ let sites = []
 let filteredSites = []
 let query = ''
 let transform = { x: window.innerWidth / 2, y: window.innerHeight / 2, scale: 0.84 }
+let viewMode = 'canvas'
+let activeIndex = 0
 let dragState = null
 let panState = null
 let saveTimer = null
@@ -67,6 +83,21 @@ document.querySelector('#app').innerHTML = `
           <span data-icon="plus"></span>
         </button>
       </div>
+
+      <div class="views" aria-label="View mode">
+        <button class="active" type="button" data-view="canvas" aria-label="Canvas view" title="Canvas">
+          <span data-icon="grid"></span>
+        </button>
+        <button type="button" data-view="compact" aria-label="Compact list" title="Compact list">
+          <span data-icon="list"></span>
+        </button>
+        <button type="button" data-view="collection" aria-label="Collection view" title="Collection">
+          <span data-icon="columns"></span>
+        </button>
+        <button type="button" data-view="focus" aria-label="Fullscreen view" title="Fullscreen">
+          <span data-icon="maximize"></span>
+        </button>
+      </div>
     </section>
 
     <section id="canvas" class="canvas" aria-label="Infinite website canvas">
@@ -76,6 +107,10 @@ document.querySelector('#app').innerHTML = `
         <button id="clearSearch" type="button">Clear</button>
       </div>
     </section>
+
+    <section id="compactView" class="list-view" aria-label="Compact website list" hidden></section>
+    <section id="collectionView" class="collection-view" aria-label="Website collection" hidden></section>
+    <section id="focusView" class="focus-view" aria-label="Fullscreen website view" hidden></section>
 
     <div id="deleteZone" class="delete-zone" aria-hidden="true" hidden>
       <span data-icon="trash"></span>
@@ -116,9 +151,13 @@ document.querySelector('#app').innerHTML = `
 `
 
 const icons = {
+  columns: Columns2,
   external: ExternalLink,
+  grid: Grid2X2,
   link: Link,
+  list: LayoutList,
   locate: LocateFixed,
+  maximize: Maximize2,
   minus: Minus,
   pencil: Pencil,
   plus: Plus,
@@ -141,6 +180,9 @@ const emptyState = document.querySelector('#emptyState')
 const deleteZone = document.querySelector('#deleteZone')
 const editModal = document.querySelector('#editModal')
 const editForm = document.querySelector('#editForm')
+const compactView = document.querySelector('#compactView')
+const collectionView = document.querySelector('#collectionView')
+const focusView = document.querySelector('#focusView')
 
 init()
 
@@ -163,6 +205,9 @@ function bindEvents() {
   document.querySelector('#zoomIn').addEventListener('click', () => zoomBy(1.14))
   document.querySelector('#zoomOut').addEventListener('click', () => zoomBy(0.86))
   document.querySelector('#resetView').addEventListener('click', resetView)
+  document.querySelectorAll('[data-view]').forEach((button) => {
+    button.addEventListener('click', () => setViewMode(button.dataset.view))
+  })
   document.querySelector('#clearSearch').addEventListener('click', () => {
     query = ''
     searchInput.value = ''
@@ -181,10 +226,25 @@ function bindEvents() {
   window.addEventListener('pointerup', endPointer)
   window.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') closeEditModal()
+    if (viewMode === 'focus' && event.key === 'ArrowRight') {
+      setActiveIndex(activeIndex + 1)
+    }
+    if (viewMode === 'focus' && event.key === 'ArrowLeft') {
+      setActiveIndex(activeIndex - 1)
+    }
   })
 }
 
 function render() {
+  document.querySelector('.shell').dataset.view = viewMode
+  document.querySelectorAll('[data-view]').forEach((button) => {
+    button.classList.toggle('active', button.dataset.view === viewMode)
+  })
+  canvas.hidden = viewMode !== 'canvas'
+  compactView.hidden = viewMode !== 'compact'
+  collectionView.hidden = viewMode !== 'collection'
+  focusView.hidden = viewMode !== 'focus'
+
   world.innerHTML = filteredSites.map(cardTemplate).join('')
   world.querySelectorAll('.site-card').forEach((card) => {
     card.addEventListener('pointerdown', startCardDrag)
@@ -205,6 +265,24 @@ function render() {
       }
     })
   })
+  compactView.innerHTML = viewMode === 'compact' ? filteredSites.map(compactTemplate).join('') : ''
+  collectionView.innerHTML =
+    viewMode === 'collection' ? filteredSites.map(collectionTemplate).join('') : ''
+  focusView.innerHTML = viewMode === 'focus' ? focusTemplate() : ''
+
+  document.querySelectorAll('[data-edit]').forEach((button) => {
+    button.addEventListener('click', () => openEditModal(button.dataset.edit))
+  })
+  document.querySelectorAll('[data-focus]').forEach((button) => {
+    button.addEventListener('click', () => {
+      activeIndex = filteredSites.findIndex((item) => item.id === button.dataset.focus)
+      setViewMode('focus')
+    })
+  })
+  document.querySelectorAll('[data-step]').forEach((button) => {
+    button.addEventListener('click', () => setActiveIndex(activeIndex + Number(button.dataset.step)))
+  })
+
   emptyState.hidden = filteredSites.length > 0
   applyTransform()
 }
@@ -233,12 +311,84 @@ function cardTemplate(item) {
   `
 }
 
+function compactTemplate(item) {
+  return `
+    <article class="list-row">
+      <img src="${imageCandidates(item.url)[item.imageIndex || 0]}" alt="" loading="lazy" />
+      <div>
+        <strong>${escapeHtml(item.title)}</strong>
+        <span>${escapeHtml(domainFor(item.url))}</span>
+      </div>
+      <small>${escapeHtml(item.tags.join(' / '))}</small>
+      <button type="button" data-focus="${item.id}" aria-label="View ${escapeHtml(item.title)} fullscreen">
+        ${iconSvg('maximize')}
+      </button>
+      <button type="button" data-edit="${item.id}" aria-label="Edit ${escapeHtml(item.title)}">
+        ${iconSvg('pencil')}
+      </button>
+      <a href="${item.url}" target="_blank" rel="noreferrer" aria-label="Open ${escapeHtml(item.title)}">
+        ${iconSvg('external')}
+      </a>
+    </article>
+  `
+}
+
+function collectionTemplate(item) {
+  return `
+    <article class="collection-card">
+      <button class="collection-shot" type="button" data-focus="${item.id}">
+        <img src="${imageCandidates(item.url)[item.imageIndex || 0]}" alt="Snapshot of ${escapeHtml(
+          item.title,
+        )}" loading="lazy" />
+      </button>
+      <div>
+        <strong>${escapeHtml(item.title)}</strong>
+        <span>${escapeHtml(item.description || domainFor(item.url))}</span>
+      </div>
+    </article>
+  `
+}
+
+function focusTemplate() {
+  if (!filteredSites.length) return ''
+  activeIndex = clamp(activeIndex, 0, filteredSites.length - 1)
+  const item = filteredSites[activeIndex]
+  return `
+    <div class="focus-frame">
+      <img src="${imageCandidates(item.url)[item.imageIndex || 0]}" alt="Snapshot of ${escapeHtml(
+        item.title,
+      )}" />
+    </div>
+    <div class="focus-bar">
+      <button type="button" data-step="-1" aria-label="Previous site">Left</button>
+      <div>
+        <strong>${escapeHtml(item.title)}</strong>
+        <span>${activeIndex + 1} / ${filteredSites.length}</span>
+      </div>
+      <a href="${item.url}" target="_blank" rel="noreferrer">Open</a>
+      <button type="button" data-step="1" aria-label="Next site">Right</button>
+    </div>
+  `
+}
+
 function applyFilters() {
   const terms = query.split(/\s+/).filter(Boolean)
   filteredSites = sites.filter((item) => {
     const haystack = [item.title, item.url, item.description, ...item.tags].join(' ').toLowerCase()
     return terms.every((term) => haystack.includes(term.replace(/^#/, '')))
   })
+  activeIndex = clamp(activeIndex, 0, Math.max(filteredSites.length - 1, 0))
+}
+
+function setViewMode(mode) {
+  viewMode = mode
+  render()
+}
+
+function setActiveIndex(index) {
+  if (!filteredSites.length) return
+  activeIndex = (index + filteredSites.length) % filteredSites.length
+  render()
 }
 
 async function addSite(event) {
