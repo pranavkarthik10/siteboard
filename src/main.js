@@ -1,195 +1,93 @@
-import { createClient } from '@supabase/supabase-js'
-import {
-  ExternalLink,
-  Filter,
-  LocateFixed,
-  Minus,
-  Move,
-  Plus,
-  Search,
-  X,
-} from 'lucide'
+import { ExternalLink, Link, LocateFixed, Minus, Plus, Search, X } from 'lucide'
 import './style.css'
 
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
-const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY
-const supabase =
-  supabaseUrl && supabaseKey ? createClient(supabaseUrl, supabaseKey) : null
-
-const storageKey = 'siteboard.localSites.v1'
-const positionKey = 'siteboard.localPositions.v1'
+const storageKey = 'siteboard.sites.v2'
 
 const starterSites = [
-  {
-    id: 'maggie-appleton',
-    title: 'Maggie Appleton',
-    url: 'https://maggieappleton.com',
-    description: 'Visual essays, anthropology, programming, and illustrated notes.',
-    tags: ['essay', 'visual', 'personal'],
-    image:
-      'https://image.thum.io/get/width/900/crop/700/noanimate/https://maggieappleton.com',
-    x: -500,
-    y: -220,
-  },
-  {
-    id: 'brutalist-websites',
-    title: 'Brutalist Websites',
-    url: 'https://brutalistwebsites.com',
-    description: 'A long-running index of raw, awkward, deeply specific web design.',
-    tags: ['archive', 'weird', 'directory'],
-    image:
-      'https://image.thum.io/get/width/900/crop/700/noanimate/https://brutalistwebsites.com',
-    x: -120,
-    y: 90,
-  },
-  {
-    id: 'josh-collinsworth',
-    title: 'Josh Collinsworth',
-    url: 'https://joshcollinsworth.com',
-    description: 'A tidy personal site with writing, projects, and thoughtful craft.',
-    tags: ['portfolio', 'writing', 'clean'],
-    image:
-      'https://image.thum.io/get/width/900/crop/700/noanimate/https://joshcollinsworth.com',
-    x: 330,
-    y: -170,
-  },
-  {
-    id: 'everest-pipkin',
-    title: 'Everest Pipkin',
-    url: 'https://everest-pipkin.com',
-    description: 'Art, games, tools, and a sprawling handmade web presence.',
-    tags: ['artist', 'games', 'personal'],
-    image:
-      'https://image.thum.io/get/width/900/crop/700/noanimate/https://everest-pipkin.com',
-    x: 720,
-    y: 180,
-  },
-  {
-    id: 'cari-institute',
-    title: 'CARI Institute',
-    url: 'https://cari.institute',
-    description: 'A visual culture archive with a strong taxonomy and mood.',
-    tags: ['archive', 'culture', 'reference'],
-    image:
-      'https://image.thum.io/get/width/900/crop/700/noanimate/https://cari.institute',
-    x: -760,
-    y: 260,
-  },
+  site('maggie-appleton', 'https://maggieappleton.com', -520, -250, [
+    'essay',
+    'visual',
+    'personal',
+  ]),
+  site('brutalist-websites', 'https://brutalistwebsites.com', -120, 110, [
+    'archive',
+    'weird',
+    'directory',
+  ]),
+  site('josh-collinsworth', 'https://joshcollinsworth.com', 360, -190, [
+    'portfolio',
+    'writing',
+    'clean',
+  ]),
+  site('everest-pipkin', 'https://everest-pipkin.com', 760, 160, [
+    'artist',
+    'games',
+    'personal',
+  ]),
+  site('cari-institute', 'https://cari.institute', -820, 310, [
+    'archive',
+    'culture',
+    'reference',
+  ]),
 ]
 
 let sites = []
 let filteredSites = []
-let selectedTags = new Set()
 let query = ''
-let transform = { x: window.innerWidth / 2, y: window.innerHeight / 2, scale: 0.86 }
+let transform = { x: window.innerWidth / 2, y: window.innerHeight / 2, scale: 0.84 }
 let dragState = null
 let panState = null
 let saveTimer = null
 
 document.querySelector('#app').innerHTML = `
   <main class="shell">
-    <section class="topbar" aria-label="Board controls">
-      <div class="brand">
-        <span class="brand-mark"></span>
-        <div>
-          <p>Siteboard</p>
-          <span id="syncStatus">Local demo mode</span>
-        </div>
-      </div>
+    <section class="chrome" aria-label="Board controls">
+      <form id="addForm" class="add-form">
+        <span data-icon="link"></span>
+        <input id="urlInput" name="url" required inputmode="url" placeholder="Paste a link..." autocomplete="off" />
+        <button type="submit" aria-label="Add site">
+          <span data-icon="plus"></span>
+        </button>
+      </form>
 
       <label class="search">
         <span data-icon="search"></span>
-        <input id="searchInput" type="search" placeholder="Search titles, tags, notes..." autocomplete="off" />
+        <input id="searchInput" type="search" placeholder="Search or filter..." autocomplete="off" />
       </label>
 
-      <div class="toolbar">
-        <button id="zoomOut" class="icon-button" type="button" aria-label="Zoom out" title="Zoom out">
+      <div class="zoom">
+        <button id="zoomOut" type="button" aria-label="Zoom out" title="Zoom out">
           <span data-icon="minus"></span>
         </button>
-        <button id="resetView" class="icon-button" type="button" aria-label="Recenter" title="Recenter">
+        <button id="resetView" type="button" aria-label="Recenter" title="Recenter">
           <span data-icon="locate"></span>
         </button>
-        <button id="zoomIn" class="icon-button" type="button" aria-label="Zoom in" title="Zoom in">
+        <button id="zoomIn" type="button" aria-label="Zoom in" title="Zoom in">
           <span data-icon="plus"></span>
-        </button>
-        <button id="addOpen" class="add-button" type="button">
-          <span data-icon="plus"></span>
-          Add site
         </button>
       </div>
     </section>
-
-    <aside class="filters" aria-label="Tags">
-      <div class="filters-title">
-        <span data-icon="filter"></span>
-        <span>Tags</span>
-      </div>
-      <div id="tagList" class="tag-list"></div>
-    </aside>
 
     <section id="canvas" class="canvas" aria-label="Infinite website canvas">
-      <div class="grid-layer"></div>
       <div id="world" class="world"></div>
       <div id="emptyState" class="empty-state" hidden>
-        <p>No sites match that filter.</p>
-        <button id="clearFilters" type="button">Clear filters</button>
+        <p>No matches</p>
+        <button id="clearSearch" type="button">Clear</button>
       </div>
     </section>
 
-    <div class="hint">
-      <span data-icon="move"></span>
-      Drag the board, scroll to zoom, drag cards to arrange.
-    </div>
-
-    <section id="drawer" class="drawer" aria-label="Add a site" aria-hidden="true">
-      <div class="drawer-panel">
-        <div class="drawer-head">
-          <div>
-            <p>Add a site</p>
-            <span>Saved locally now, synced when Supabase is configured.</span>
-          </div>
-          <button id="addClose" class="icon-button" type="button" aria-label="Close add form">
-            <span data-icon="x"></span>
-          </button>
-        </div>
-
-        <form id="siteForm" class="site-form">
-          <label>
-            Title
-            <input name="title" required placeholder="Lena's digital garden" />
-          </label>
-          <label>
-            URL
-            <input name="url" required inputmode="url" placeholder="example.com or https://example.com" />
-          </label>
-          <label>
-            Snapshot image
-            <input name="image" type="url" placeholder="Leave blank to auto-generate a thumbnail URL" />
-          </label>
-          <label>
-            Tags
-            <input name="tags" placeholder="portfolio, playful, type" />
-          </label>
-          <label>
-            Notes
-            <textarea name="description" rows="4" placeholder="What makes this worth saving?"></textarea>
-          </label>
-          <button class="submit-button" type="submit">Place on canvas</button>
-        </form>
-      </div>
-    </section>
+    <p id="status" class="status" role="status" aria-live="polite"></p>
   </main>
 `
 
 const icons = {
-  search: Search,
-  plus: Plus,
-  minus: Minus,
-  locate: LocateFixed,
-  filter: Filter,
-  move: Move,
-  x: X,
   external: ExternalLink,
+  link: Link,
+  locate: LocateFixed,
+  minus: Minus,
+  plus: Plus,
+  search: Search,
+  x: X,
 }
 
 document.querySelectorAll('[data-icon]').forEach((slot) => {
@@ -198,70 +96,34 @@ document.querySelectorAll('[data-icon]').forEach((slot) => {
 
 const canvas = document.querySelector('#canvas')
 const world = document.querySelector('#world')
-const syncStatus = document.querySelector('#syncStatus')
+const addForm = document.querySelector('#addForm')
+const urlInput = document.querySelector('#urlInput')
 const searchInput = document.querySelector('#searchInput')
-const tagList = document.querySelector('#tagList')
+const status = document.querySelector('#status')
 const emptyState = document.querySelector('#emptyState')
-const drawer = document.querySelector('#drawer')
-const siteForm = document.querySelector('#siteForm')
 
 init()
 
-async function init() {
-  sites = await loadSites()
+function init() {
+  sites = loadSites()
   applyFilters()
   bindEvents()
   render()
 }
 
-async function loadSites() {
-  if (!supabase) {
-    syncStatus.textContent = 'Local demo mode'
-    return mergeLocalPositions(loadLocalSites())
-  }
-
-  const { data, error } = await supabase
-    .from('sites')
-    .select('*')
-    .order('created_at', { ascending: true })
-
-  if (error) {
-    syncStatus.textContent = 'Supabase unavailable'
-    return mergeLocalPositions(loadLocalSites())
-  }
-
-  syncStatus.textContent = 'Synced with Supabase'
-  return data.map(fromSupabase)
-}
-
-function loadLocalSites() {
-  const saved = JSON.parse(localStorage.getItem(storageKey) || '[]')
-  return [...starterSites, ...saved]
-}
-
-function mergeLocalPositions(items) {
-  const positions = JSON.parse(localStorage.getItem(positionKey) || '{}')
-  return items.map((site) => ({ ...site, ...(positions[site.id] || {}) }))
-}
-
 function bindEvents() {
+  addForm.addEventListener('submit', addSite)
+
   searchInput.addEventListener('input', (event) => {
     query = event.target.value.trim().toLowerCase()
     applyFilters()
     render()
   })
 
-  document.querySelector('#addOpen').addEventListener('click', openDrawer)
-  document.querySelector('#addClose').addEventListener('click', closeDrawer)
-  drawer.addEventListener('click', (event) => {
-    if (event.target === drawer) closeDrawer()
-  })
-
   document.querySelector('#zoomIn').addEventListener('click', () => zoomBy(1.14))
   document.querySelector('#zoomOut').addEventListener('click', () => zoomBy(0.86))
   document.querySelector('#resetView').addEventListener('click', resetView)
-  document.querySelector('#clearFilters').addEventListener('click', () => {
-    selectedTags.clear()
+  document.querySelector('#clearSearch').addEventListener('click', () => {
     query = ''
     searchInput.value = ''
     applyFilters()
@@ -269,13 +131,9 @@ function bindEvents() {
   })
 
   canvas.addEventListener('pointerdown', startPan)
+  canvas.addEventListener('wheel', onWheel, { passive: false })
   window.addEventListener('pointermove', onPointerMove)
   window.addEventListener('pointerup', endPointer)
-  canvas.addEventListener('wheel', onWheel, { passive: false })
-  siteForm.addEventListener('submit', addSite)
-  window.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') closeDrawer()
-  })
 }
 
 function render() {
@@ -283,90 +141,122 @@ function render() {
   world.querySelectorAll('.site-card').forEach((card) => {
     card.addEventListener('pointerdown', startCardDrag)
     card.querySelector('img').addEventListener('error', () => {
-      card.classList.add('image-missing')
+      const site = sites.find((item) => item.id === card.dataset.id)
+      if (!site) return
+      site.imageIndex += 1
+      if (site.imageIndex < imageCandidates(site.url).length) {
+        card.querySelector('img').src = imageCandidates(site.url)[site.imageIndex]
+        saveSites()
+      } else {
+        card.classList.add('image-missing')
+      }
     })
   })
-  renderTags()
   emptyState.hidden = filteredSites.length > 0
   applyTransform()
 }
 
-function cardTemplate(site) {
-  const tags = site.tags.map((tag) => `<span>${escapeHtml(tag)}</span>`).join('')
+function cardTemplate(item) {
+  const image = imageCandidates(item.url)[item.imageIndex || 0]
   return `
-    <article class="site-card" data-id="${site.id}" style="--x:${site.x}px;--y:${site.y}px">
-      <a class="shot" href="${site.url}" target="_blank" rel="noreferrer" aria-label="Open ${escapeHtml(
-        site.title,
+    <article class="site-card" data-id="${item.id}" style="--x:${item.x}px;--y:${item.y}px">
+      <a href="${item.url}" target="_blank" rel="noreferrer" aria-label="Open ${escapeHtml(
+        item.title,
       )}">
-        <img src="${site.image}" alt="Snapshot of ${escapeHtml(site.title)}" loading="lazy" />
-        <div class="fallback-shot">${escapeHtml(domainFor(site.url))}</div>
+        <img src="${image}" alt="Snapshot of ${escapeHtml(item.title)}" loading="lazy" />
+        <span class="fallback">${escapeHtml(domainFor(item.url))}</span>
+        <span class="label">
+          <strong>${escapeHtml(item.title)}</strong>
+          <small>${escapeHtml(item.tags.join(' / ') || domainFor(item.url))}</small>
+        </span>
+        <span class="open">${iconSvg('external')}</span>
       </a>
-      <div class="card-body">
-        <div class="card-title">
-          <h2>${escapeHtml(site.title)}</h2>
-          <a href="${site.url}" target="_blank" rel="noreferrer" aria-label="Open ${escapeHtml(
-            site.title,
-          )}">
-            ${iconSvg('external')}
-          </a>
-        </div>
-        <p>${escapeHtml(site.description || 'Saved for later inspection.')}</p>
-        <div class="card-tags">${tags}</div>
-      </div>
     </article>
   `
 }
 
-function renderTags() {
-  const allTags = [...new Set(sites.flatMap((site) => site.tags))].sort()
-  tagList.innerHTML = allTags
-    .map(
-      (tag) =>
-        `<button class="${selectedTags.has(tag) ? 'active' : ''}" type="button" data-tag="${tag}">${tag}</button>`,
-    )
-    .join('')
-
-  tagList.querySelectorAll('button').forEach((button) => {
-    button.addEventListener('click', () => {
-      const tag = button.dataset.tag
-      if (selectedTags.has(tag)) selectedTags.delete(tag)
-      else selectedTags.add(tag)
-      applyFilters()
-      render()
-    })
+function applyFilters() {
+  const terms = query.split(/\s+/).filter(Boolean)
+  filteredSites = sites.filter((item) => {
+    const haystack = [item.title, item.url, item.description, ...item.tags].join(' ').toLowerCase()
+    return terms.every((term) => haystack.includes(term.replace(/^#/, '')))
   })
 }
 
-function applyFilters() {
-  filteredSites = sites.filter((site) => {
-    const haystack = [site.title, site.url, site.description, ...site.tags].join(' ').toLowerCase()
-    const matchesQuery = !query || haystack.includes(query)
-    const matchesTags = !selectedTags.size || [...selectedTags].every((tag) => site.tags.includes(tag))
-    return matchesQuery && matchesTags
-  })
+async function addSite(event) {
+  event.preventDefault()
+  const url = normalizeUrl(urlInput.value.trim())
+  if (!url) return
+
+  setStatus('Adding...')
+  addForm.classList.add('is-loading')
+
+  const metadata = await fetchMetadata(url)
+  const created = {
+    id: crypto.randomUUID(),
+    title: metadata.title || domainFor(url),
+    url,
+    description: metadata.description || '',
+    tags: metadata.tags,
+    imageIndex: 0,
+    x: Math.round((-transform.x + window.innerWidth / 2) / transform.scale - 170),
+    y: Math.round((-transform.y + window.innerHeight / 2) / transform.scale - 110),
+  }
+
+  sites.push(created)
+  saveSites()
+  urlInput.value = ''
+  applyFilters()
+  render()
+  addForm.classList.remove('is-loading')
+  setStatus('Added')
+}
+
+async function fetchMetadata(url) {
+  try {
+    const endpoint = `https://api.microlink.io/?url=${encodeURIComponent(
+      url,
+    )}&screenshot=true&meta=false`
+    const response = await fetch(endpoint)
+    if (!response.ok) throw new Error('metadata unavailable')
+    const payload = await response.json()
+    const data = payload.data || {}
+    return {
+      title: data.title,
+      description: data.description,
+      tags: inferTags(url, data.title, data.description),
+    }
+  } catch {
+    return {
+      title: domainFor(url),
+      description: '',
+      tags: inferTags(url),
+    }
+  }
 }
 
 function startPan(event) {
-  if (event.target.closest('.site-card, button, input, textarea, a')) return
+  if (event.target.closest('.site-card, button, input, a')) return
   canvas.setPointerCapture(event.pointerId)
   panState = { x: event.clientX, y: event.clientY, startX: transform.x, startY: transform.y }
   canvas.classList.add('is-panning')
 }
 
 function startCardDrag(event) {
-  if (event.target.closest('a')) return
   const card = event.currentTarget
-  const site = sites.find((item) => item.id === card.dataset.id)
-  if (!site) return
+  const item = sites.find((siteItem) => siteItem.id === card.dataset.id)
+  if (!item) return
 
+  event.preventDefault()
   card.setPointerCapture(event.pointerId)
   dragState = {
-    site,
+    item,
     card,
     x: event.clientX,
     y: event.clientY,
-    startX: site.x,
-    startY: site.y,
+    moved: false,
+    startX: item.x,
+    startY: item.y,
   }
   card.classList.add('is-dragging')
 }
@@ -375,11 +265,14 @@ function onPointerMove(event) {
   if (dragState) {
     const dx = (event.clientX - dragState.x) / transform.scale
     const dy = (event.clientY - dragState.y) / transform.scale
-    dragState.site.x = Math.round(dragState.startX + dx)
-    dragState.site.y = Math.round(dragState.startY + dy)
-    dragState.card.style.setProperty('--x', `${dragState.site.x}px`)
-    dragState.card.style.setProperty('--y', `${dragState.site.y}px`)
-    queuePositionSave(dragState.site)
+    if (Math.abs(event.clientX - dragState.x) > 4 || Math.abs(event.clientY - dragState.y) > 4) {
+      dragState.moved = true
+    }
+    dragState.item.x = Math.round(dragState.startX + dx)
+    dragState.item.y = Math.round(dragState.startY + dy)
+    dragState.card.style.setProperty('--x', `${dragState.item.x}px`)
+    dragState.card.style.setProperty('--y', `${dragState.item.y}px`)
+    queueSave()
     return
   }
 
@@ -391,7 +284,12 @@ function onPointerMove(event) {
 }
 
 function endPointer() {
-  if (dragState) dragState.card.classList.remove('is-dragging')
+  if (dragState) {
+    dragState.card.classList.remove('is-dragging')
+    if (!dragState.moved) {
+      window.open(dragState.item.url, '_blank', 'noopener,noreferrer')
+    }
+  }
   dragState = null
   panState = null
   canvas.classList.remove('is-panning')
@@ -400,7 +298,7 @@ function endPointer() {
 function onWheel(event) {
   event.preventDefault()
   const previous = transform.scale
-  const next = clamp(previous * (event.deltaY > 0 ? 0.92 : 1.08), 0.35, 1.8)
+  const next = clamp(previous * (event.deltaY > 0 ? 0.92 : 1.08), 0.28, 1.7)
   const rect = canvas.getBoundingClientRect()
   const mx = event.clientX - rect.left
   const my = event.clientY - rect.top
@@ -417,119 +315,73 @@ function applyTransform() {
 }
 
 function zoomBy(amount) {
-  transform.scale = clamp(transform.scale * amount, 0.35, 1.8)
+  transform.scale = clamp(transform.scale * amount, 0.28, 1.7)
   applyTransform()
 }
 
 function resetView() {
-  transform = { x: window.innerWidth / 2, y: window.innerHeight / 2, scale: 0.86 }
+  transform = { x: window.innerWidth / 2, y: window.innerHeight / 2, scale: 0.84 }
   applyTransform()
 }
 
-async function addSite(event) {
-  event.preventDefault()
-  const form = new FormData(siteForm)
-  const title = form.get('title').trim()
-  const url = normalizeUrl(form.get('url').trim())
-  const image = form.get('image').trim() || screenshotUrl(url)
-  const created = {
-    id: crypto.randomUUID(),
-    title,
-    url,
-    image,
-    description: form.get('description').trim(),
-    tags: form
-      .get('tags')
-      .split(',')
-      .map((tag) => tag.trim().toLowerCase())
-      .filter(Boolean),
-    x: Math.round((-transform.x + window.innerWidth / 2) / transform.scale - 150),
-    y: Math.round((-transform.y + window.innerHeight / 2) / transform.scale - 190),
-  }
-
-  if (supabase) {
-    const { data, error } = await supabase.from('sites').insert(toSupabase(created)).select().single()
-    if (!error && data) {
-      sites.push(fromSupabase(data))
-    } else {
-      sites.push(created)
-      saveLocalSite(created)
-      syncStatus.textContent = 'Saved locally after sync error'
-    }
-  } else {
-    sites.push(created)
-    saveLocalSite(created)
-  }
-
-  siteForm.reset()
-  closeDrawer()
-  applyFilters()
-  render()
+function loadSites() {
+  const saved = JSON.parse(localStorage.getItem(storageKey) || 'null')
+  return saved || starterSites
 }
 
-function queuePositionSave(site) {
+function queueSave() {
   clearTimeout(saveTimer)
-  saveTimer = setTimeout(() => savePosition(site), 220)
+  saveTimer = setTimeout(saveSites, 160)
 }
 
-async function savePosition(site) {
-  if (supabase) {
-    await supabase.from('sites').update({ x: site.x, y: site.y }).eq('id', site.id)
-    return
-  }
-
-  const positions = JSON.parse(localStorage.getItem(positionKey) || '{}')
-  positions[site.id] = { x: site.x, y: site.y }
-  localStorage.setItem(positionKey, JSON.stringify(positions))
+function saveSites() {
+  localStorage.setItem(storageKey, JSON.stringify(sites))
 }
 
-function saveLocalSite(site) {
-  const saved = JSON.parse(localStorage.getItem(storageKey) || '[]')
-  saved.push(site)
-  localStorage.setItem(storageKey, JSON.stringify(saved))
-}
-
-function openDrawer() {
-  drawer.setAttribute('aria-hidden', 'false')
-  drawer.querySelector('input').focus()
-}
-
-function closeDrawer() {
-  drawer.setAttribute('aria-hidden', 'true')
-}
-
-function toSupabase(site) {
+function site(id, url, x, y, tags = []) {
   return {
-    id: site.id,
-    title: site.title,
-    url: site.url,
-    image: site.image,
-    description: site.description,
-    tags: site.tags,
-    x: site.x,
-    y: site.y,
+    id,
+    title: titleFromDomain(url),
+    url,
+    description: '',
+    tags,
+    imageIndex: 0,
+    x,
+    y,
   }
 }
 
-function fromSupabase(row) {
-  return {
-    id: row.id,
-    title: row.title,
-    url: row.url,
-    image: row.image || screenshotUrl(row.url),
-    description: row.description || '',
-    tags: row.tags || [],
-    x: row.x || 0,
-    y: row.y || 0,
-  }
+function imageCandidates(url) {
+  const encoded = encodeURIComponent(url)
+  return [
+    `https://api.microlink.io/?url=${encoded}&screenshot=true&embed=screenshot.url`,
+    `https://image.thum.io/get/width/1000/crop/700/noanimate/${url}`,
+    `https://mini.s-shot.ru/1366x900/JPEG/1366/Z100/?${url}`,
+  ]
+}
+
+function inferTags(url, title = '', description = '') {
+  const text = `${url} ${title} ${description}`.toLowerCase()
+  const tags = []
+  if (text.includes('portfolio') || text.includes('studio')) tags.push('portfolio')
+  if (text.includes('blog') || text.includes('writing') || text.includes('essay')) tags.push('writing')
+  if (text.includes('art') || text.includes('design')) tags.push('design')
+  if (text.includes('archive') || text.includes('library')) tags.push('archive')
+  if (!tags.length) tags.push('personal')
+  return [...new Set(tags)]
+}
+
+function titleFromDomain(url) {
+  return domainFor(url)
+    .split('.')[0]
+    .split('-')
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(' ')
 }
 
 function normalizeUrl(value) {
+  if (!value) return ''
   return /^https?:\/\//i.test(value) ? value : `https://${value}`
-}
-
-function screenshotUrl(url) {
-  return `https://image.thum.io/get/width/900/crop/700/noanimate/${url}`
 }
 
 function domainFor(url) {
@@ -538,6 +390,14 @@ function domainFor(url) {
   } catch {
     return url
   }
+}
+
+function setStatus(message) {
+  status.textContent = message
+  window.clearTimeout(setStatus.timer)
+  setStatus.timer = window.setTimeout(() => {
+    status.textContent = ''
+  }, 1800)
 }
 
 function escapeHtml(value) {

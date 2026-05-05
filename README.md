@@ -1,6 +1,6 @@
 # Siteboard
 
-A draggable infinite canvas for collecting personal website inspiration.
+A quiet infinite canvas for collecting personal website inspiration.
 
 ## Run locally
 
@@ -9,46 +9,16 @@ npm install
 npm run dev
 ```
 
-Without Supabase keys, the app runs in local demo mode. Added sites and moved card positions are saved in your browser's local storage.
+Paste a URL into the link field and the app will try to populate the title, tags, and screenshot automatically. Cards and positions are saved in browser local storage.
 
-## Sync across devices
+## Storage note
 
-Create a Supabase project, then add these values to a local `.env` file:
+This version intentionally has no database dependency. That keeps the UI and deployment simple, but browser local storage is per device.
 
-```sh
-VITE_SUPABASE_URL=https://your-project.supabase.co
-VITE_SUPABASE_ANON_KEY=your-anon-key
-```
+For cross-device editing without Supabase, the next best step is a small hosted JSON write target:
 
-Create the `sites` table in Supabase:
+- GitHub-backed storage: write `sites.json` through the GitHub API using a private token on a tiny serverless function.
+- Netlify Blobs or Vercel KV: simpler hosted key/value storage with a tiny API endpoint.
+- A private gist: easy for one-user tools, but still needs a protected token outside the browser.
 
-```sql
-create table public.sites (
-  id uuid primary key default gen_random_uuid(),
-  title text not null,
-  url text not null,
-  image text,
-  description text,
-  tags text[] not null default '{}',
-  x integer not null default 0,
-  y integer not null default 0,
-  created_at timestamptz not null default now()
-);
-
-alter table public.sites enable row level security;
-
-create policy "Anyone can read sites"
-on public.sites for select
-using (true);
-
-create policy "Anyone can add sites"
-on public.sites for insert
-with check (true);
-
-create policy "Anyone can move sites"
-on public.sites for update
-using (true)
-with check (true);
-```
-
-That policy setup makes the board easy to use from any device. If you publish the board publicly and want only yourself to edit it, add Supabase auth before sharing the URL widely.
+Any of those keeps the app lightweight while avoiding a full app database.

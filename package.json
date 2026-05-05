@@ -12,7 +12,6 @@
     "vite": "^8.0.10"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.105.3",
     "lucide": "^1.14.0"
   }
 }
