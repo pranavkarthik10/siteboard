@@ -1,4 +1,4 @@
-import { ExternalLink, Link, LocateFixed, Minus, Plus, Search, X } from 'lucide'
+import { ExternalLink, Link, LocateFixed, Minus, Pencil, Plus, Search, Trash2, X } from 'lucide'
 import './style.css'
 
 const storageKey = 'siteboard.sites.v2'
@@ -38,6 +38,7 @@ let transform = { x: window.innerWidth / 2, y: window.innerHeight / 2, scale: 0.
 let dragState = null
 let panState = null
 let saveTimer = null
+let editingId = null
 
 document.querySelector('#app').innerHTML = `
   <main class="shell">
@@ -76,6 +77,40 @@ document.querySelector('#app').innerHTML = `
       </div>
     </section>
 
+    <div id="deleteZone" class="delete-zone" aria-hidden="true" hidden>
+      <span data-icon="trash"></span>
+      <span>Drop to delete</span>
+    </div>
+
+    <section id="editModal" class="modal" aria-hidden="true" aria-label="Edit site" hidden>
+      <form id="editForm" class="modal-panel">
+        <div class="modal-head">
+          <p>Edit site</p>
+          <button id="editClose" type="button" aria-label="Close editor">
+            <span data-icon="x"></span>
+          </button>
+        </div>
+
+        <label>
+          Title
+          <input name="title" required />
+        </label>
+        <label>
+          URL
+          <input name="url" required inputmode="url" />
+        </label>
+        <label>
+          Tags
+          <input name="tags" placeholder="portfolio, writing, clean" />
+        </label>
+        <label>
+          Notes
+          <input name="description" placeholder="Optional note" />
+        </label>
+        <button class="save-button" type="submit">Save changes</button>
+      </form>
+    </section>
+
     <p id="status" class="status" role="status" aria-live="polite"></p>
   </main>
 `
@@ -85,8 +120,10 @@ const icons = {
   link: Link,
   locate: LocateFixed,
   minus: Minus,
+  pencil: Pencil,
   plus: Plus,
   search: Search,
+  trash: Trash2,
   x: X,
 }
 
@@ -101,6 +138,9 @@ const urlInput = document.querySelector('#urlInput')
 const searchInput = document.querySelector('#searchInput')
 const status = document.querySelector('#status')
 const emptyState = document.querySelector('#emptyState')
+const deleteZone = document.querySelector('#deleteZone')
+const editModal = document.querySelector('#editModal')
+const editForm = document.querySelector('#editForm')
 
 init()
 
@@ -129,17 +169,30 @@ function bindEvents() {
     applyFilters()
     render()
   })
+  document.querySelector('#editClose').addEventListener('click', closeEditModal)
+  editModal.addEventListener('click', (event) => {
+    if (event.target === editModal) closeEditModal()
+  })
+  editForm.addEventListener('submit', saveEdit)
 
   canvas.addEventListener('pointerdown', startPan)
   canvas.addEventListener('wheel', onWheel, { passive: false })
   window.addEventListener('pointermove', onPointerMove)
   window.addEventListener('pointerup', endPointer)
+  window.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') closeEditModal()
+  })
 }
 
 function render() {
   world.innerHTML = filteredSites.map(cardTemplate).join('')
   world.querySelectorAll('.site-card').forEach((card) => {
     card.addEventListener('pointerdown', startCardDrag)
+    card.querySelector('.edit').addEventListener('click', (event) => {
+      event.preventDefault()
+      event.stopPropagation()
+      openEditModal(card.dataset.id)
+    })
     card.querySelector('img').addEventListener('error', () => {
       const site = sites.find((item) => item.id === card.dataset.id)
       if (!site) return
@@ -160,17 +213,22 @@ function cardTemplate(item) {
   const image = imageCandidates(item.url)[item.imageIndex || 0]
   return `
     <article class="site-card" data-id="${item.id}" style="--x:${item.x}px;--y:${item.y}px">
-      <a href="${item.url}" target="_blank" rel="noreferrer" aria-label="Open ${escapeHtml(
-        item.title,
-      )}">
+      <div class="card-shot" aria-label="Open ${escapeHtml(item.title)}">
         <img src="${image}" alt="Snapshot of ${escapeHtml(item.title)}" loading="lazy" />
         <span class="fallback">${escapeHtml(domainFor(item.url))}</span>
         <span class="label">
           <strong>${escapeHtml(item.title)}</strong>
           <small>${escapeHtml(item.tags.join(' / ') || domainFor(item.url))}</small>
         </span>
-        <span class="open">${iconSvg('external')}</span>
-      </a>
+      </div>
+      <span class="card-buttons">
+        <button class="edit" type="button" aria-label="Edit ${escapeHtml(item.title)}">${iconSvg(
+          'pencil',
+        )}</button>
+        <a class="open" href="${item.url}" target="_blank" rel="noreferrer" aria-label="Open ${escapeHtml(
+          item.title,
+        )}">${iconSvg('external')}</a>
+      </span>
     </article>
   `
 }
@@ -243,12 +301,15 @@ function startPan(event) {
 }
 
 function startCardDrag(event) {
+  if (event.target.closest('button, a')) return
   const card = event.currentTarget
   const item = sites.find((siteItem) => siteItem.id === card.dataset.id)
   if (!item) return
 
   event.preventDefault()
   card.setPointerCapture(event.pointerId)
+  deleteZone.hidden = false
+  deleteZone.setAttribute('aria-hidden', 'false')
   dragState = {
     item,
     card,
@@ -268,10 +329,13 @@ function onPointerMove(event) {
     if (Math.abs(event.clientX - dragState.x) > 4 || Math.abs(event.clientY - dragState.y) > 4) {
       dragState.moved = true
     }
+    dragState.lastX = event.clientX
+    dragState.lastY = event.clientY
     dragState.item.x = Math.round(dragState.startX + dx)
     dragState.item.y = Math.round(dragState.startY + dy)
     dragState.card.style.setProperty('--x', `${dragState.item.x}px`)
     dragState.card.style.setProperty('--y', `${dragState.item.y}px`)
+    deleteZone.classList.toggle('is-hot', isOverDeleteZone(event.clientX, event.clientY))
     queueSave()
     return
   }
@@ -286,13 +350,75 @@ function onPointerMove(event) {
 function endPointer() {
   if (dragState) {
     dragState.card.classList.remove('is-dragging')
-    if (!dragState.moved) {
+    deleteZone.hidden = true
+    deleteZone.setAttribute('aria-hidden', 'true')
+    deleteZone.classList.remove('is-hot')
+    if (dragState.moved && isOverDeleteZone(dragState.lastX, dragState.lastY)) {
+      deleteSite(dragState.item.id)
+    } else if (!dragState.moved) {
       window.open(dragState.item.url, '_blank', 'noopener,noreferrer')
     }
   }
   dragState = null
   panState = null
   canvas.classList.remove('is-panning')
+}
+
+function openEditModal(id) {
+  const item = sites.find((siteItem) => siteItem.id === id)
+  if (!item) return
+  editingId = id
+  editForm.elements.title.value = item.title
+  editForm.elements.url.value = item.url
+  editForm.elements.tags.value = item.tags.join(', ')
+  editForm.elements.description.value = item.description || ''
+  editModal.hidden = false
+  editModal.setAttribute('aria-hidden', 'false')
+  editForm.elements.title.focus()
+}
+
+function closeEditModal() {
+  editingId = null
+  if (editModal.contains(document.activeElement)) {
+    document.activeElement.blur()
+  }
+  editModal.setAttribute('aria-hidden', 'true')
+  editModal.hidden = true
+}
+
+function saveEdit(event) {
+  event.preventDefault()
+  const item = sites.find((siteItem) => siteItem.id === editingId)
+  if (!item) return
+  const nextUrl = normalizeUrl(editForm.elements.url.value.trim())
+  item.title = editForm.elements.title.value.trim() || domainFor(nextUrl)
+  item.url = nextUrl
+  item.tags = editForm.elements.tags.value
+    .split(',')
+    .map((tag) => tag.trim().toLowerCase())
+    .filter(Boolean)
+  item.description = editForm.elements.description.value.trim()
+  item.imageIndex = 0
+  saveSites()
+  applyFilters()
+  render()
+  closeEditModal()
+  setStatus('Saved')
+}
+
+function deleteSite(id) {
+  const item = sites.find((siteItem) => siteItem.id === id)
+  sites = sites.filter((siteItem) => siteItem.id !== id)
+  saveSites()
+  applyFilters()
+  render()
+  setStatus(item ? `Deleted ${item.title}` : 'Deleted')
+}
+
+function isOverDeleteZone(x, y) {
+  if (!x || !y) return false
+  const rect = deleteZone.getBoundingClientRect()
+  return x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom
 }
 
 function onWheel(event) {
