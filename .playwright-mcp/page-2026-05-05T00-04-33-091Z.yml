@@ -1,0 +1,155 @@
+- main [ref=e3]:
+  - region "Board controls":
+    - generic [ref=e6]:
+      - paragraph [ref=e7]: Siteboard
+      - generic [ref=e8]: Local demo mode
+    - generic [ref=e9]:
+      - img [ref=e11]
+      - searchbox [ref=e14]
+    - generic [ref=e15]:
+      - button "Zoom out" [ref=e16] [cursor=pointer]:
+        - img [ref=e18]
+      - button "Recenter" [ref=e19] [cursor=pointer]:
+        - img [ref=e21]
+      - button "Zoom in" [ref=e24] [cursor=pointer]:
+        - img [ref=e26]
+      - button "Add site" [ref=e27] [cursor=pointer]:
+        - img [ref=e29]
+        - text: Add site
+  - complementary "Tags" [ref=e30]:
+    - generic [ref=e31]:
+      - img [ref=e33]
+      - generic [ref=e35]: Tags
+    - generic [ref=e36]:
+      - button "archive" [ref=e37] [cursor=pointer]
+      - button "artist" [ref=e38] [cursor=pointer]
+      - button "clean" [ref=e39] [cursor=pointer]
+      - button "culture" [ref=e40] [cursor=pointer]
+      - button "directory" [ref=e41] [cursor=pointer]
+      - button "essay" [ref=e42] [cursor=pointer]
+      - button "games" [ref=e43] [cursor=pointer]
+      - button "personal" [ref=e44] [cursor=pointer]
+      - button "portfolio" [ref=e45] [cursor=pointer]
+      - button "reference" [ref=e46] [cursor=pointer]
+      - button "visual" [ref=e47] [cursor=pointer]
+      - button "weird" [ref=e48] [cursor=pointer]
+      - button "writing" [ref=e49] [cursor=pointer]
+  - region "Infinite website canvas" [ref=e50]:
+    - generic [ref=e52]:
+      - article [ref=e53]:
+        - link "Open Maggie Appleton" [ref=e54] [cursor=pointer]:
+          - /url: https://maggieappleton.com
+          - img "Snapshot of Maggie Appleton" [ref=e55]
+          - generic [ref=e56]: maggieappleton.com
+        - generic [ref=e57]:
+          - generic [ref=e58]:
+            - heading "Maggie Appleton" [level=2] [ref=e59]
+            - link "Open Maggie Appleton" [ref=e60] [cursor=pointer]:
+              - /url: https://maggieappleton.com
+              - img [ref=e61]
+          - paragraph [ref=e65]: Visual essays, anthropology, programming, and illustrated notes.
+          - generic [ref=e66]:
+            - generic [ref=e67]: essay
+            - generic [ref=e68]: visual
+            - generic [ref=e69]: personal
+      - article [ref=e70]:
+        - link "Open Brutalist Websites" [ref=e71] [cursor=pointer]:
+          - /url: https://brutalistwebsites.com
+          - img "Snapshot of Brutalist Websites" [ref=e72]
+          - generic [ref=e73]: brutalistwebsites.com
+        - generic [ref=e74]:
+          - generic [ref=e75]:
+            - heading "Brutalist Websites" [level=2] [ref=e76]
+            - link "Open Brutalist Websites" [ref=e77] [cursor=pointer]:
+              - /url: https://brutalistwebsites.com
+              - img [ref=e78]
+          - paragraph [ref=e82]: A long-running index of raw, awkward, deeply specific web design.
+          - generic [ref=e83]:
+            - generic [ref=e84]: archive
+            - generic [ref=e85]: weird
+            - generic [ref=e86]: directory
+      - article [ref=e87]:
+        - link "Open Josh Collinsworth" [ref=e88] [cursor=pointer]:
+          - /url: https://joshcollinsworth.com
+          - img "Snapshot of Josh Collinsworth" [ref=e89]
+          - generic [ref=e90]: joshcollinsworth.com
+        - generic [ref=e91]:
+          - generic [ref=e92]:
+            - heading "Josh Collinsworth" [level=2] [ref=e93]
+            - link "Open Josh Collinsworth" [ref=e94] [cursor=pointer]:
+              - /url: https://joshcollinsworth.com
+              - img [ref=e95]
+          - paragraph [ref=e99]: A tidy personal site with writing, projects, and thoughtful craft.
+          - generic [ref=e100]:
+            - generic [ref=e101]: portfolio
+            - generic [ref=e102]: writing
+            - generic [ref=e103]: clean
+      - article [ref=e104]:
+        - link "Open Everest Pipkin" [ref=e105] [cursor=pointer]:
+          - /url: https://everest-pipkin.com
+          - img "Snapshot of Everest Pipkin" [ref=e106]
+          - generic [ref=e107]: everest-pipkin.com
+        - generic [ref=e108]:
+          - generic [ref=e109]:
+            - heading "Everest Pipkin" [level=2] [ref=e110]
+            - link "Open Everest Pipkin" [ref=e111] [cursor=pointer]:
+              - /url: https://everest-pipkin.com
+              - img [ref=e112]
+          - paragraph [ref=e116]: Art, games, tools, and a sprawling handmade web presence.
+          - generic [ref=e117]:
+            - generic [ref=e118]: artist
+            - generic [ref=e119]: games
+            - generic [ref=e120]: personal
+      - article [ref=e121]:
+        - link "Open CARI Institute" [ref=e122] [cursor=pointer]:
+          - /url: https://cari.institute
+          - img "Snapshot of CARI Institute" [ref=e123]
+          - generic [ref=e124]: cari.institute
+        - generic [ref=e125]:
+          - generic [ref=e126]:
+            - heading "CARI Institute" [level=2] [ref=e127]
+            - link "Open CARI Institute" [ref=e128] [cursor=pointer]:
+              - /url: https://cari.institute
+              - img [ref=e129]
+          - paragraph [ref=e133]: A visual culture archive with a strong taxonomy and mood.
+          - generic [ref=e134]:
+            - generic [ref=e135]: archive
+            - generic [ref=e136]: culture
+            - generic [ref=e137]: reference
+  - generic [ref=e138]:
+    - img [ref=e140]
+    - text: Drag the board, scroll to zoom, drag cards to arrange.
+  - region "Add a site" [ref=e167]:
+    - generic [ref=e145]:
+      - generic [ref=e146]:
+        - generic [ref=e147]:
+          - paragraph [ref=e148]: Add a site
+          - generic [ref=e149]: Saved locally now, synced when Supabase is configured.
+        - button "Close add form" [ref=e168] [cursor=pointer]:
+          - img [ref=e152]
+      - generic [ref=e155]:
+        - generic [ref=e156]:
+          - text: Title
+          - textbox "Title" [ref=e169]:
+            - /placeholder: Lena's digital garden
+            - text: Test Garden
+        - generic [ref=e158]:
+          - text: URL
+          - textbox "URL" [active] [ref=e170]:
+            - /placeholder: https://example.com
+            - text: example.com
+        - generic [ref=e160]:
+          - text: Snapshot image
+          - textbox "Snapshot image" [ref=e171]:
+            - /placeholder: Leave blank to auto-generate a thumbnail URL
+        - generic [ref=e162]:
+          - text: Tags
+          - textbox "Tags" [ref=e172]:
+            - /placeholder: portfolio, playful, type
+            - text: test, garden
+        - generic [ref=e164]:
+          - text: Notes
+          - textbox "Notes" [ref=e173]:
+            - /placeholder: What makes this worth saving?
+            - text: A quick test card.
+        - button "Place on canvas" [ref=e174] [cursor=pointer]

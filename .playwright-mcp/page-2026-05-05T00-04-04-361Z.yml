@@ -1,0 +1,44 @@
+- main [ref=e3]:
+  - region "Board controls":
+    - generic [ref=e6]:
+      - paragraph [ref=e7]: Siteboard
+      - generic [ref=e8]: Local demo mode
+    - searchbox [ref=e10]
+    - generic [ref=e11]:
+      - button "Zoom out" [ref=e12] [cursor=pointer]
+      - button "Recenter" [ref=e13] [cursor=pointer]
+      - button "Zoom in" [ref=e14] [cursor=pointer]
+      - button "Add site" [ref=e15] [cursor=pointer]: Add site
+  - complementary "Tags" [ref=e16]:
+    - generic [ref=e18]: Tags
+  - region "Infinite website canvas" [ref=e19]
+  - generic [ref=e22]: Drag the board, scroll to zoom, drag cards to arrange.
+  - region:
+    - generic [ref=e23]:
+      - generic [ref=e24]:
+        - generic [ref=e25]:
+          - paragraph [ref=e26]: Add a site
+          - generic [ref=e27]: Saved locally now, synced when Supabase is configured.
+        - button [ref=e28] [cursor=pointer]
+      - generic [ref=e29]:
+        - generic [ref=e30]:
+          - text: Title
+          - textbox [ref=e31]:
+            - /placeholder: Lena's digital garden
+        - generic [ref=e32]:
+          - text: URL
+          - textbox [ref=e33]:
+            - /placeholder: https://example.com
+        - generic [ref=e34]:
+          - text: Snapshot image
+          - textbox [ref=e35]:
+            - /placeholder: Leave blank to auto-generate a thumbnail URL
+        - generic [ref=e36]:
+          - text: Tags
+          - textbox [ref=e37]:
+            - /placeholder: portfolio, playful, type
+        - generic [ref=e38]:
+          - text: Notes
+          - textbox [ref=e39]:
+            - /placeholder: What makes this worth saving?
+        - button [ref=e40] [cursor=pointer]: Place on canvas
