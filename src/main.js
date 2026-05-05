@@ -1,9 +1,12 @@
 import {
+  ArrowLeft,
+  ArrowRight,
   Columns2,
   ExternalLink,
   Grid2X2,
   LayoutList,
   Link,
+  Lock,
   LocateFixed,
   Maximize2,
   Minus,
@@ -11,11 +14,13 @@ import {
   Plus,
   Search,
   Trash2,
+  Unlock,
   X,
 } from 'lucide'
 import './style.css'
 
 const storageKey = 'siteboard.sites.v2'
+const lockKey = 'siteboard.canvasLocked.v1'
 
 const starterSites = [
   site('maggie-appleton', 'https://maggieappleton.com', -520, -250, [
@@ -51,6 +56,7 @@ let query = ''
 let transform = { x: window.innerWidth / 2, y: window.innerHeight / 2, scale: 0.84 }
 let viewMode = 'canvas'
 let activeIndex = 0
+let canvasLocked = JSON.parse(localStorage.getItem(lockKey) || 'false')
 let dragState = null
 let panState = null
 let saveTimer = null
@@ -73,6 +79,9 @@ document.querySelector('#app').innerHTML = `
       </label>
 
       <div class="zoom">
+        <button id="lockCanvas" type="button" aria-label="Lock canvas grid" title="Lock canvas grid">
+          <span data-lock-icon></span>
+        </button>
         <button id="zoomOut" type="button" aria-label="Zoom out" title="Zoom out">
           <span data-icon="minus"></span>
         </button>
@@ -151,11 +160,14 @@ document.querySelector('#app').innerHTML = `
 `
 
 const icons = {
+  arrowLeft: ArrowLeft,
+  arrowRight: ArrowRight,
   columns: Columns2,
   external: ExternalLink,
   grid: Grid2X2,
   link: Link,
   list: LayoutList,
+  lock: Lock,
   locate: LocateFixed,
   maximize: Maximize2,
   minus: Minus,
@@ -163,6 +175,7 @@ const icons = {
   plus: Plus,
   search: Search,
   trash: Trash2,
+  unlock: Unlock,
   x: X,
 }
 
@@ -205,6 +218,7 @@ function bindEvents() {
   document.querySelector('#zoomIn').addEventListener('click', () => zoomBy(1.14))
   document.querySelector('#zoomOut').addEventListener('click', () => zoomBy(0.86))
   document.querySelector('#resetView').addEventListener('click', resetView)
+  document.querySelector('#lockCanvas').addEventListener('click', toggleCanvasLock)
   document.querySelectorAll('[data-view]').forEach((button) => {
     button.addEventListener('click', () => setViewMode(button.dataset.view))
   })
@@ -237,6 +251,13 @@ function bindEvents() {
 
 function render() {
   document.querySelector('.shell').dataset.view = viewMode
+  document.querySelector('.shell').classList.toggle('is-locked', canvasLocked)
+  document.querySelector('[data-lock-icon]').innerHTML = iconSvg(canvasLocked ? 'lock' : 'unlock')
+  document.querySelector('#lockCanvas').setAttribute(
+    'aria-label',
+    canvasLocked ? 'Unlock freeform canvas' : 'Lock canvas grid',
+  )
+  document.querySelector('#lockCanvas').title = canvasLocked ? 'Unlock freeform canvas' : 'Lock canvas grid'
   document.querySelectorAll('[data-view]').forEach((button) => {
     button.classList.toggle('active', button.dataset.view === viewMode)
   })
@@ -289,8 +310,9 @@ function render() {
 
 function cardTemplate(item) {
   const image = imageCandidates(item.url)[item.imageIndex || 0]
+  const position = canvasLocked ? lockedPositionFor(item) : item
   return `
-    <article class="site-card" data-id="${item.id}" style="--x:${item.x}px;--y:${item.y}px">
+    <article class="site-card" data-id="${item.id}" style="--x:${position.x}px;--y:${position.y}px">
       <div class="card-shot" aria-label="Open ${escapeHtml(item.title)}">
         <img src="${image}" alt="Snapshot of ${escapeHtml(item.title)}" loading="lazy" />
         <span class="fallback">${escapeHtml(domainFor(item.url))}</span>
@@ -353,20 +375,22 @@ function focusTemplate() {
   if (!filteredSites.length) return ''
   activeIndex = clamp(activeIndex, 0, filteredSites.length - 1)
   const item = filteredSites[activeIndex]
+  const image = imageCandidates(item.url)[item.imageIndex || 0]
   return `
     <div class="focus-frame">
-      <img src="${imageCandidates(item.url)[item.imageIndex || 0]}" alt="Snapshot of ${escapeHtml(
-        item.title,
-      )}" />
+      <img class="focus-snapshot" src="${image}" alt="Snapshot of ${escapeHtml(item.title)}" />
+      <iframe src="${item.url}" title="${escapeHtml(item.title)}"></iframe>
     </div>
     <div class="focus-bar">
-      <button type="button" data-step="-1" aria-label="Previous site">Left</button>
+      <button type="button" data-step="-1" aria-label="Previous site">${iconSvg('arrowLeft')}</button>
       <div>
         <strong>${escapeHtml(item.title)}</strong>
         <span>${activeIndex + 1} / ${filteredSites.length}</span>
       </div>
-      <a href="${item.url}" target="_blank" rel="noreferrer">Open</a>
-      <button type="button" data-step="1" aria-label="Next site">Right</button>
+      <a href="${item.url}" target="_blank" rel="noreferrer" aria-label="Open site">${iconSvg(
+        'external',
+      )}</a>
+      <button type="button" data-step="1" aria-label="Next site">${iconSvg('arrowRight')}</button>
     </div>
   `
 }
@@ -389,6 +413,13 @@ function setActiveIndex(index) {
   if (!filteredSites.length) return
   activeIndex = (index + filteredSites.length) % filteredSites.length
   render()
+}
+
+function toggleCanvasLock() {
+  canvasLocked = !canvasLocked
+  localStorage.setItem(lockKey, JSON.stringify(canvasLocked))
+  render()
+  setStatus(canvasLocked ? 'Grid locked' : 'Freeform')
 }
 
 async function addSite(event) {
@@ -452,6 +483,7 @@ function startPan(event) {
 
 function startCardDrag(event) {
   if (event.target.closest('button, a')) return
+  if (canvasLocked) return
   const card = event.currentTarget
   const item = sites.find((siteItem) => siteItem.id === card.dataset.id)
   if (!item) return
@@ -588,6 +620,15 @@ function onWheel(event) {
 
 function applyTransform() {
   world.style.transform = `translate3d(${transform.x}px, ${transform.y}px, 0) scale(${transform.scale})`
+}
+
+function lockedPositionFor(item) {
+  const index = filteredSites.findIndex((siteItem) => siteItem.id === item.id)
+  const columns = 4
+  return {
+    x: (index % columns) * 390 - 740,
+    y: Math.floor(index / columns) * 290 - 250,
+  }
 }
 
 function zoomBy(amount) {
