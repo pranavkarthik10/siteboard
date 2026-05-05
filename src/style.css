@@ -114,6 +114,10 @@ svg {
   display: none;
 }
 
+.shell[data-view='focus'] .views {
+  position: static;
+}
+
 .shell:hover .chrome,
 .chrome:focus-within {
   opacity: 1;
@@ -204,10 +208,6 @@ svg {
 }
 
 .views {
-  position: fixed;
-  top: 18px;
-  right: 18px;
-  z-index: 24;
   display: flex;
   gap: 3px;
   border: 1px solid var(--line);
@@ -795,11 +795,6 @@ input:focus-visible {
 
   .zoom {
     display: none;
-  }
-
-  .views {
-    top: 10px;
-    right: 10px;
   }
 
   .site-card {
