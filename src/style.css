@@ -124,6 +124,7 @@ svg {
 }
 
 .shell:hover .chrome,
+.shell.show-chrome .chrome,
 .chrome:focus-within {
   opacity: 1;
   pointer-events: auto;

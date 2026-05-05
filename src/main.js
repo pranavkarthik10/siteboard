@@ -56,7 +56,7 @@ let query = ''
 let transform = { x: window.innerWidth / 2, y: window.innerHeight / 2, scale: 0.84 }
 let viewMode = 'canvas'
 let activeIndex = 0
-let canvasLocked = JSON.parse(localStorage.getItem(lockKey) || 'false')
+let canvasLocked = JSON.parse(localStorage.getItem(lockKey) || 'true')
 let dragState = null
 let panState = null
 let saveTimer = null
@@ -256,6 +256,9 @@ function bindEvents() {
     applyFilters()
     render()
   })
+  searchInput.addEventListener('blur', () => {
+    if (!urlInput.matches(':focus')) document.querySelector('.shell').classList.remove('show-chrome')
+  })
 
   document.querySelector('#zoomIn').addEventListener('click', () => zoomBy(1.14))
   document.querySelector('#zoomOut').addEventListener('click', () => zoomBy(0.86))
@@ -282,6 +285,13 @@ function bindEvents() {
   window.addEventListener('pointermove', onPointerMove)
   window.addEventListener('pointerup', endPointer)
   window.addEventListener('keydown', (event) => {
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+      event.preventDefault()
+      setViewMode(viewMode === 'focus' ? 'canvas' : viewMode)
+      document.querySelector('.shell').classList.add('show-chrome')
+      searchInput.focus()
+      searchInput.select()
+    }
     if (event.key === 'Escape') closeEditModal()
     if (viewMode === 'focus' && event.key === 'ArrowRight') {
       setActiveIndex(activeIndex + 1)
