@@ -242,7 +242,7 @@ svg {
 }
 
 .site-card.is-dragging {
-  z-index: 10;
+  z-index: 35;
   cursor: grabbing;
   scale: 1.02;
 }
