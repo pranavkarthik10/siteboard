@@ -493,6 +493,7 @@ function startCardDrag(event) {
 
   event.preventDefault()
   card.setPointerCapture(event.pointerId)
+  document.querySelector('.shell').classList.add('is-dragging-card')
   deleteZone.hidden = false
   deleteZone.setAttribute('aria-hidden', 'false')
   dragState = {
@@ -520,7 +521,7 @@ function onPointerMove(event) {
     dragState.item.y = Math.round(dragState.startY + dy)
     dragState.card.style.setProperty('--x', `${dragState.item.x}px`)
     dragState.card.style.setProperty('--y', `${dragState.item.y}px`)
-    deleteZone.classList.toggle('is-hot', isOverDeleteZone(event.clientX, event.clientY))
+    deleteZone.classList.toggle('is-hot', isCardOverDeleteZone(dragState.card))
     queueSave()
     return
   }
@@ -535,10 +536,12 @@ function onPointerMove(event) {
 function endPointer() {
   if (dragState) {
     dragState.card.classList.remove('is-dragging')
+    document.querySelector('.shell').classList.remove('is-dragging-card')
+    const shouldDelete = dragState.moved && isCardOverDeleteZone(dragState.card)
     deleteZone.hidden = true
     deleteZone.setAttribute('aria-hidden', 'true')
     deleteZone.classList.remove('is-hot')
-    if (dragState.moved && isOverDeleteZone(dragState.lastX, dragState.lastY)) {
+    if (shouldDelete) {
       deleteSite(dragState.item.id)
     } else if (!dragState.moved) {
       window.open(dragState.item.url, '_blank', 'noopener,noreferrer')
@@ -600,10 +603,13 @@ function deleteSite(id) {
   setStatus(item ? `Deleted ${item.title}` : 'Deleted')
 }
 
-function isOverDeleteZone(x, y) {
-  if (!x || !y) return false
+function isCardOverDeleteZone(card) {
+  if (!card || deleteZone.hidden) return false
   const rect = deleteZone.getBoundingClientRect()
-  return x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom
+  const cardRect = card.getBoundingClientRect()
+  const overlapX = cardRect.left < rect.right && cardRect.right > rect.left
+  const overlapY = cardRect.top < rect.bottom && cardRect.bottom > rect.top
+  return overlapX && overlapY
 }
 
 function onWheel(event) {

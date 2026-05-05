@@ -62,9 +62,14 @@ svg {
 .canvas {
   position: absolute;
   inset: 0;
+  z-index: 1;
   overflow: hidden;
   cursor: grab;
   touch-action: none;
+}
+
+.shell.is-dragging-card .canvas {
+  z-index: 30;
 }
 
 .canvas.is-panning {
