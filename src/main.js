@@ -8,6 +8,7 @@ import {
   Link,
   Lock,
   LocateFixed,
+  LogOut,
   Maximize2,
   Minus,
   Pencil,
@@ -17,38 +18,11 @@ import {
   Unlock,
   X,
 } from 'lucide'
+import { checkAdmin, fetchBoard, login, logout, saveBoard } from './api.js'
 import './style.css'
 
-const storageKey = 'siteboard.sites.v2'
+const legacyStorageKey = 'siteboard.sites.v2'
 const lockKey = 'siteboard.canvasLocked.v1'
-
-const starterSites = [
-  site('maggie-appleton', 'https://maggieappleton.com', -520, -250, [
-    'essay',
-    'visual',
-    'personal',
-  ]),
-  site('brutalist-websites', 'https://brutalistwebsites.com', -120, 110, [
-    'archive',
-    'weird',
-    'directory',
-  ]),
-  site('josh-collinsworth', 'https://joshcollinsworth.com', 360, -190, [
-    'portfolio',
-    'writing',
-    'clean',
-  ]),
-  site('everest-pipkin', 'https://everest-pipkin.com', 760, 160, [
-    'artist',
-    'games',
-    'personal',
-  ]),
-  site('cari-institute', 'https://cari.institute', -820, 310, [
-    'archive',
-    'culture',
-    'reference',
-  ]),
-]
 
 let sites = []
 let filteredSites = []
@@ -62,6 +36,9 @@ let panState = null
 let saveTimer = null
 let editingId = null
 let selectedAddTags = new Set()
+let isAdmin = false
+let loadError = false
+let isSaving = false
 
 document.querySelector('#app').innerHTML = `
   <main class="shell">
@@ -123,6 +100,18 @@ document.querySelector('#app').innerHTML = `
           <span data-icon="maximize"></span>
         </button>
       </div>
+
+      <div class="admin-controls" aria-label="Admin controls">
+        <button id="importLocal" type="button" class="admin-button" hidden aria-label="Import local board" title="Import from this browser">
+          Import
+        </button>
+        <button id="adminLogin" type="button" class="admin-button" aria-label="Admin login" title="Admin login">
+          <span data-icon="lock"></span>
+        </button>
+        <button id="adminLogout" type="button" class="admin-button" hidden aria-label="Log out" title="Log out">
+          <span data-icon="logOut"></span>
+        </button>
+      </div>
     </section>
 
     <section id="canvas" class="canvas" aria-label="Infinite website canvas">
@@ -144,6 +133,31 @@ document.querySelector('#app').innerHTML = `
         <small>Release the card anywhere in this zone</small>
       </div>
     </div>
+
+    <section id="loadError" class="load-error" hidden>
+      <div>
+        <p>Could not load the board.</p>
+        <button id="retryLoad" type="button">Retry</button>
+      </div>
+    </section>
+
+    <section id="loginModal" class="modal" aria-hidden="true" aria-label="Admin login" hidden>
+      <form id="loginForm" class="modal-panel login-panel">
+        <div class="modal-head">
+          <p>Admin login</p>
+          <button id="loginClose" type="button" aria-label="Close login">
+            <span data-icon="x"></span>
+          </button>
+        </div>
+        <label>
+          Password
+          <input id="loginPassword" name="password" type="password" required autocomplete="current-password" />
+        </label>
+        <div class="modal-actions">
+          <button class="save-button" type="submit">Log in</button>
+        </div>
+      </form>
+    </section>
 
     <section id="editModal" class="modal" aria-hidden="true" aria-label="Edit site" hidden>
       <form id="editForm" class="modal-panel">
@@ -198,6 +212,7 @@ const icons = {
   search: Search,
   trash: Trash2,
   unlock: Unlock,
+  logOut: LogOut,
   x: X,
 }
 
@@ -224,14 +239,42 @@ const editForm = document.querySelector('#editForm')
 const compactView = document.querySelector('#compactView')
 const collectionView = document.querySelector('#collectionView')
 const focusView = document.querySelector('#focusView')
+const loadErrorPanel = document.querySelector('#loadError')
+const loginModal = document.querySelector('#loginModal')
+const loginForm = document.querySelector('#loginForm')
+const importLocalButton = document.querySelector('#importLocal')
 
 init()
 
-function init() {
-  sites = loadSites()
-  applyFilters()
+async function init() {
   bindEvents()
-  render()
+  await refreshSession()
+  await loadBoard()
+}
+
+async function refreshSession() {
+  try {
+    const session = await checkAdmin()
+    isAdmin = Boolean(session.admin)
+  } catch {
+    isAdmin = false
+  }
+}
+
+async function loadBoard() {
+  loadError = false
+  try {
+    const board = await fetchBoard()
+    sites = board.sites || []
+    applyFilters()
+    render()
+  } catch {
+    loadError = true
+    sites = []
+    applyFilters()
+    render()
+    setStatus('Could not load board')
+  }
 }
 
 function bindEvents() {
@@ -279,6 +322,15 @@ function bindEvents() {
     if (event.target === editModal) closeEditModal()
   })
   editForm.addEventListener('submit', saveEdit)
+  document.querySelector('#retryLoad').addEventListener('click', loadBoard)
+  document.querySelector('#adminLogin').addEventListener('click', openLoginModal)
+  document.querySelector('#adminLogout').addEventListener('click', adminLogout)
+  document.querySelector('#loginClose').addEventListener('click', closeLoginModal)
+  loginForm.addEventListener('submit', submitLogin)
+  importLocalButton.addEventListener('click', importFromLocalStorage)
+  loginModal.addEventListener('click', (event) => {
+    if (event.target === loginModal) closeLoginModal()
+  })
 
   canvas.addEventListener('pointerdown', startPan)
   canvas.addEventListener('wheel', onWheel, { passive: false })
@@ -292,7 +344,10 @@ function bindEvents() {
       searchInput.focus()
       searchInput.select()
     }
-    if (event.key === 'Escape') closeEditModal()
+    if (event.key === 'Escape') {
+      closeEditModal()
+      closeLoginModal()
+    }
     if (viewMode === 'focus' && event.key === 'ArrowRight') {
       setActiveIndex(activeIndex + 1)
     }
@@ -303,8 +358,15 @@ function bindEvents() {
 }
 
 function render() {
-  document.querySelector('.shell').dataset.view = viewMode
-  document.querySelector('.shell').classList.toggle('is-locked', canvasLocked)
+  const shell = document.querySelector('.shell')
+  shell.dataset.view = viewMode
+  shell.classList.toggle('is-locked', canvasLocked)
+  shell.classList.toggle('is-admin', isAdmin)
+  shell.classList.toggle('is-readonly', !isAdmin)
+  loadErrorPanel.hidden = !loadError
+  document.querySelector('#adminLogin').hidden = isAdmin
+  document.querySelector('#adminLogout').hidden = !isAdmin
+  importLocalButton.hidden = !isAdmin || !hasLegacyLocalBoard()
   document.querySelector('[data-lock-icon]').innerHTML = iconSvg(canvasLocked ? 'lock' : 'unlock')
   document.querySelector('#lockCanvas').setAttribute(
     'aria-label',
@@ -323,11 +385,14 @@ function render() {
   world.innerHTML = filteredSites.map(cardTemplate).join('')
   world.querySelectorAll('.site-card').forEach((card) => {
     card.addEventListener('pointerdown', startCardDrag)
-    card.querySelector('.edit').addEventListener('click', (event) => {
-      event.preventDefault()
-      event.stopPropagation()
-      openEditModal(card.dataset.id)
-    })
+    const editButton = card.querySelector('.edit')
+    if (editButton) {
+      editButton.addEventListener('click', (event) => {
+        event.preventDefault()
+        event.stopPropagation()
+        openEditModal(card.dataset.id)
+      })
+    }
     card.querySelector('img').addEventListener('error', () => {
       const site = sites.find((item) => item.id === card.dataset.id)
       if (!site) return
@@ -376,9 +441,13 @@ function cardTemplate(item) {
         </span>
       </div>
       <span class="card-buttons">
-        <button class="edit" type="button" aria-label="Edit ${escapeHtml(item.title)}">${iconSvg(
-          'pencil',
-        )}</button>
+        ${
+          isAdmin
+            ? `<button class="edit" type="button" aria-label="Edit ${escapeHtml(item.title)}">${iconSvg(
+                'pencil',
+              )}</button>`
+            : ''
+        }
         <a class="open" href="${item.url}" target="_blank" rel="noreferrer" aria-label="Open ${escapeHtml(
           item.title,
         )}">${iconSvg('external')}</a>
@@ -399,9 +468,13 @@ function compactTemplate(item) {
       <button type="button" data-focus="${item.id}" aria-label="View ${escapeHtml(item.title)} fullscreen">
         ${iconSvg('maximize')}
       </button>
-      <button type="button" data-edit="${item.id}" aria-label="Edit ${escapeHtml(item.title)}">
+      ${
+        isAdmin
+          ? `<button type="button" data-edit="${item.id}" aria-label="Edit ${escapeHtml(item.title)}">
         ${iconSvg('pencil')}
-      </button>
+      </button>`
+          : ''
+      }
       <a href="${item.url}" target="_blank" rel="noreferrer" aria-label="Open ${escapeHtml(item.title)}">
         ${iconSvg('external')}
       </a>
@@ -478,6 +551,7 @@ function toggleCanvasLock() {
 
 async function addSite(event) {
   event.preventDefault()
+  if (!isAdmin) return
   const url = normalizeUrl(urlInput.value.trim())
   if (!url) return
 
@@ -583,6 +657,7 @@ function startPan(event) {
 }
 
 function startCardDrag(event) {
+  if (!isAdmin) return
   if (event.target.closest('button, a')) return
   if (canvasLocked) return
   const card = event.currentTarget
@@ -651,6 +726,7 @@ function endPointer() {
 }
 
 function openEditModal(id) {
+  if (!isAdmin) return
   const item = sites.find((siteItem) => siteItem.id === id)
   if (!item) return
   editingId = id
@@ -757,18 +833,85 @@ function resetView() {
   applyTransform()
 }
 
-function loadSites() {
-  const saved = JSON.parse(localStorage.getItem(storageKey) || 'null')
-  return saved || starterSites
-}
-
 function queueSave() {
+  if (!isAdmin) return
   clearTimeout(saveTimer)
   saveTimer = setTimeout(saveSites, 160)
 }
 
-function saveSites() {
-  localStorage.setItem(storageKey, JSON.stringify(sites))
+async function saveSites() {
+  if (!isAdmin || isSaving) return
+  isSaving = true
+  try {
+    await saveBoard(sites)
+  } catch {
+    setStatus("Couldn't save — retry?")
+  } finally {
+    isSaving = false
+  }
+}
+
+function hasLegacyLocalBoard() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(legacyStorageKey) || 'null')
+    return Array.isArray(saved) && saved.length > 0
+  } catch {
+    return false
+  }
+}
+
+async function importFromLocalStorage() {
+  if (!isAdmin) return
+  const saved = JSON.parse(localStorage.getItem(legacyStorageKey) || 'null')
+  if (!Array.isArray(saved) || !saved.length) return
+  const confirmed = window.confirm(`Import ${saved.length} sites from this browser?`)
+  if (!confirmed) return
+  sites = saved
+  await saveSites()
+  applyFilters()
+  render()
+  closeLoginModal()
+  setStatus('Imported local board')
+}
+
+function openLoginModal() {
+  loginModal.hidden = false
+  loginModal.setAttribute('aria-hidden', 'false')
+  loginForm.elements.password.focus()
+}
+
+function closeLoginModal() {
+  if (loginModal.contains(document.activeElement)) {
+    document.activeElement.blur()
+  }
+  loginModal.setAttribute('aria-hidden', 'true')
+  loginModal.hidden = true
+  loginForm.reset()
+}
+
+async function submitLogin(event) {
+  event.preventDefault()
+  const password = loginForm.elements.password.value
+  try {
+    await login(password)
+    isAdmin = true
+    closeLoginModal()
+    render()
+    setStatus('Logged in')
+  } catch {
+    setStatus('Invalid password')
+  }
+}
+
+async function adminLogout() {
+  try {
+    await logout()
+  } catch {
+    // Session may already be expired.
+  }
+  isAdmin = false
+  render()
+  setStatus('Logged out')
 }
 
 function allTags() {

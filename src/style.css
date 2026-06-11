@@ -134,6 +134,7 @@ svg {
 .add-form,
 .search,
 .zoom,
+.admin-controls,
 .status,
 .empty-state {
   border: 1px solid var(--line);
@@ -141,6 +142,62 @@ svg {
   background: var(--panel);
   box-shadow: 0 10px 36px rgba(24, 28, 36, 0.09);
   backdrop-filter: blur(20px);
+}
+
+.shell.is-readonly .add-form {
+  display: none;
+}
+
+.admin-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+}
+
+.admin-button {
+  min-width: 38px;
+  min-height: 38px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  padding: 0 10px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.admin-button:hover {
+  background: rgba(20, 21, 23, 0.06);
+}
+
+.load-error {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  background: rgba(246, 247, 248, 0.92);
+}
+
+.load-error div {
+  display: grid;
+  gap: 12px;
+  justify-items: center;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+  padding: 24px 28px;
+  box-shadow: var(--shadow);
+  text-align: center;
+}
+
+.load-error p {
+  margin: 0;
+}
+
+.login-panel {
+  width: min(360px, calc(100vw - 32px));
 }
 
 .add-form,

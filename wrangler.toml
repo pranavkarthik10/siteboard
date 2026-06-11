@@ -1,0 +1,8 @@
+name = "siteboard"
+compatibility_date = "2024-11-01"
+pages_build_output_dir = "dist"
+
+[[kv_namespaces]]
+binding = "BOARD"
+id = "ddcb834d32104501a92844e6941747fd"
+preview_id = "cb4719e8f617408c99656fa31ada4a21"
